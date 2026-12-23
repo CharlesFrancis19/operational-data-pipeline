@@ -1,0 +1,10 @@
+version: 2
+
+sources:
+  - name: staging
+    schema: staging
+    tables:
+      - name: fact_production
+        description: Per-module production fact staging built by the PySpark transform.
+      - name: defects
+        description: Cleaned defect records from the silver layer.
