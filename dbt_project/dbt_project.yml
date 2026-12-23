@@ -1,0 +1,13 @@
+name: operational_data_pipeline
+version: 1.0.0
+config-version: 2
+
+profile: operational_data_pipeline
+
+model-paths: ["models"]
+clean-targets: ["target", "dbt_packages"]
+
+models:
+  operational_data_pipeline:
+    gold:
+      +materialized: table
