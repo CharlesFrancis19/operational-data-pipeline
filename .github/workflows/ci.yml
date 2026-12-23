@@ -1,9 +1,17 @@
 name: CI
 
 # Continuous integration for the Operational Data Pipeline.
-# Runs the full test suite and a pipeline smoke run on every push and
+# Runs a pipeline smoke run and the full test suite on every push and
 # pull request. NOTE: this workflow is authored in the local repository;
 # it executes on GitHub-hosted runners once the project is pushed.
+#
+# Step order matters: the API tests (tests/test_api.py) serve the gold
+# star schema from the DuckDB warehouse, and the generated data, parquet
+# layers and warehouse file are gitignored — they do not exist in a
+# fresh checkout. The pipeline smoke run must therefore execute BEFORE
+# pytest: it generates the data, builds the staging layers and runs dbt
+# (run + test), leaving a built warehouse for the test suite. Running
+# pytest first fails every API test with 503 (warehouse not built).
 
 on:
   push:
@@ -33,11 +41,11 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
+      - name: Pipeline smoke run (builds data + warehouse the tests serve)
+        run: python run_pipeline.py
+
       - name: Run test suite (pipeline, data quality, analysis, API)
         run: pytest tests/ -q
-
-      - name: Pipeline smoke run
-        run: python run_pipeline.py
 
       - name: Build warehouse models with dbt
         working-directory: dbt_project
