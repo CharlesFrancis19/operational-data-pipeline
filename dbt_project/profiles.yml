@@ -1,0 +1,8 @@
+operational_data_pipeline:
+  target: dev
+  outputs:
+    dev:
+      type: duckdb
+      path: ../warehouse/ops_warehouse.duckdb
+      schema: gold
+      threads: 2
