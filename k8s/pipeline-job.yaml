@@ -1,0 +1,92 @@
+# Kubernetes manifests for the Operational Data Pipeline batch job.
+# Authored and schema-validated; not yet applied to a production cluster.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: ops-pipeline-config
+  labels:
+    app: operational-data-pipeline
+data:
+  KAFKA_BOOTSTRAP: "kafka.data-platform.svc.cluster.local:9092"
+  PIPELINE_ENV: "production"
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: operational-data-pipeline
+  labels:
+    app: operational-data-pipeline
+spec:
+  schedule: "30 2 * * *"
+  concurrencyPolicy: Forbid
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      activeDeadlineSeconds: 3600
+      template:
+        metadata:
+          labels:
+            app: operational-data-pipeline
+        spec:
+          restartPolicy: Never
+          containers:
+            - name: pipeline
+              image: ghcr.io/charlesfrancis19/operational-data-pipeline:latest
+              command: ["python", "run_pipeline.py"]
+              envFrom:
+                - configMapRef:
+                    name: ops-pipeline-config
+              resources:
+                requests:
+                  cpu: "500m"
+                  memory: "2Gi"
+                limits:
+                  cpu: "2"
+                  memory: "4Gi"
+              volumeMounts:
+                - name: data
+                  mountPath: /app/data
+                - name: warehouse
+                  mountPath: /app/warehouse
+                - name: outputs
+                  mountPath: /app/outputs
+          volumes:
+            - name: data
+              persistentVolumeClaim:
+                claimName: ops-pipeline-data
+            - name: warehouse
+              persistentVolumeClaim:
+                claimName: ops-pipeline-warehouse
+            - name: outputs
+              persistentVolumeClaim:
+                claimName: ops-pipeline-outputs
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: ops-pipeline-data
+spec:
+  accessModes: ["ReadWriteOnce"]
+  resources:
+    requests:
+      storage: 5Gi
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: ops-pipeline-warehouse
+spec:
+  accessModes: ["ReadWriteOnce"]
+  resources:
+    requests:
+      storage: 2Gi
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: ops-pipeline-outputs
+spec:
+  accessModes: ["ReadWriteOnce"]
+  resources:
+    requests:
+      storage: 1Gi
