@@ -39,6 +39,33 @@ Orchestration: the Airflow DAG `operational_data_pipeline` runs the nine
 stages as tasks in the order above. `run_pipeline.py` runs the same stages
 without Airflow.
 
+## Data service (REST API)
+
+`src/api.py` is a FastAPI service over the gold star schema, so the
+warehouse data is easy to index, retrieve and visualise:
+
+- `GET /health` — service status and indexed module count
+- `GET /api/modules` — searchable module index (filters for module type,
+  production line, shift and pass/fail, with paging)
+- `GET /api/modules/{module_id}` — full record for one module
+- `GET /api/production/summary` — headline production numbers
+- `GET /api/production/yield` — first-pass yield grouped by line, module
+  type or shift
+- `GET /api/defects/pareto` — defect counts in Pareto order
+- `GET /dashboard` — a simple HTML visualisation page (summary, yield
+  table, defect Pareto and the report chart)
+- Interactive OpenAPI docs at `/docs`
+
+```bash
+.venv/bin/python -m src.api            # http://127.0.0.1:8000
+# or: .venv/bin/uvicorn src.api:app --reload
+```
+
+Continuous integration: `.github/workflows/ci.yml` runs the test suite, a
+pipeline smoke run and the dbt build/test on GitHub-hosted runners. The
+workflow is authored in this repo; it has not executed yet because the
+project has not been pushed to GitHub.
+
 ## What each stage does
 
 | Stage | Code | Notes |
@@ -60,7 +87,7 @@ python -m venv .venv && .venv/bin/pip install -r requirements.txt
 # Spark needs a JRE 17 (JAVA_HOME) — the Dockerfile bundles one.
 
 .venv/bin/python run_pipeline.py            # whole batch pipeline, no Airflow
-.venv/bin/python -m pytest                  # 15 tests
+.venv/bin/python -m pytest                  # 25 tests
 
 # Airflow (metadata DB + DAG in ./dags)
 AIRFLOW_HOME=$PWD/.airflow-home .venv/bin/airflow db migrate
@@ -101,7 +128,16 @@ Everything above was run end-to-end in a Linux sandbox on 23 Dec 2026:
 - Airflow: all 9 DAG tasks executed via `airflow tasks test`, each ending
   in state `success`.
 - dbt: `dbt run` 4/4 models, `dbt test` 18/18 passed.
-- pytest: 15/15 passed (data-quality, Spark transform, analysis, streaming).
+- pytest: 25/25 passed (data-quality, Spark transform, analysis, streaming,
+  and 10 API tests through FastAPI's TestClient).
+- API service: run live under uvicorn and exercised with curl — `/health`
+  reported 1,200 indexed modules, the summary endpoint returned 3,590 tests
+  run at 86.5% first-pass yield (matching the analysis output), filtered
+  module retrieval, yield groupings and the dashboard page all returned
+  200 with correct data. One attempt was also made to fetch a Redpanda
+  binary as an alternative Kafka-compatible broker; the release asset was
+  not retrievable through the sandbox network, so streaming remains on the
+  local transport here, as recorded below.
 - Streaming: 400 events produced and 400 landed via the **local transport**
   (100 module + 300 test events); a second consumer run landed 0,
   confirming offset commits. **A JVM Kafka broker could not be run in this
@@ -124,5 +160,5 @@ Everything above was run end-to-end in a Linux sandbox on 23 Dec 2026:
 ## Tech used
 
 Python, Pandas, NumPy, SciPy, PySpark, Apache Airflow, dbt (dbt-duckdb),
-DuckDB, Apache Kafka (kafka-python client), matplotlib, pytest, Docker,
-Kubernetes manifests.
+DuckDB, Apache Kafka (kafka-python client), FastAPI, matplotlib, pytest,
+Docker, Kubernetes manifests, GitHub Actions (workflow authored).
