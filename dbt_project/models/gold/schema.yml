@@ -1,0 +1,48 @@
+version: 2
+
+models:
+  - name: dim_module
+    columns:
+      - name: module_key
+        tests: [unique, not_null]
+      - name: module_type
+        tests: [not_null]
+
+  - name: dim_date
+    columns:
+      - name: date_key
+        tests: [unique, not_null]
+
+  - name: dim_defect
+    columns:
+      - name: defect_key
+        tests: [unique, not_null]
+      - name: defect_type
+        tests: [not_null]
+
+  - name: fact_production
+    columns:
+      - name: module_id
+        tests: [unique, not_null]
+      - name: module_key
+        tests:
+          - not_null
+          - relationships:
+              to: ref('dim_module')
+              field: module_key
+      - name: date_key
+        tests:
+          - not_null
+          - relationships:
+              to: ref('dim_date')
+              field: date_key
+      - name: defect_key
+        tests:
+          - not_null
+          - relationships:
+              to: ref('dim_defect')
+              field: defect_key
+      - name: test_count
+        tests: [not_null]
+      - name: first_pass_yield
+        tests: [not_null]
