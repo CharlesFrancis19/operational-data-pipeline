@@ -4,7 +4,9 @@ __pycache__/
 *.pyc
 data/
 warehouse/
-outputs/
+outputs/*
+!outputs/*.md
+!outputs/*.png
 logs/
 dbt_project/target/
 dbt_project/dbt_packages/
@@ -26,3 +28,4 @@ dbt_project/.user.yml
 .downloads/
 .tmp/
 .airflow-home/
+.gh-sync-state.json
